@@ -41,6 +41,7 @@ for (const h of ["eu-pvp-horde", "eu-pvp-alliance", "eu-normal-horde"]) {
   const rows = p.locator("#list .row");
   console.log(`\n${h}: ${await rows.count()} things worth crafting. ${await p.textContent("#fresh")}`);
   for (let i = 0; i < Math.min(12, await rows.count()); i++) console.log("  " + (await rows.nth(i).innerText()).replace(/\n+/g, " / "));
+  assert.doesNotMatch(await p.innerText("body"), /\b(false|null|undefined|NaN)\b|\[object/, "a word that shouldn't be on the page");
   await rows.first().click();
   await p.waitForSelector(".head h1");
   if (h === "eu-pvp-horde") {
@@ -54,7 +55,14 @@ for (const h of ["eu-pvp-horde", "eu-pvp-alliance", "eu-normal-horde"]) {
 let p = await open("#eu-pvp-horde/find/2589");
 assert.match(await p.textContent(".head h1"), /Linen Cloth/);
 await settle(p, "price.png");
+assert.doesNotMatch(await p.innerText("body"), /\b(false|null|undefined|NaN)\b|\[object/, "a word that shouldn't be on the page");
 console.log("\nLINEN: " + await lines(p, "#side"));
+p = await open("#eu-pvp-horde/craft");
+for (const spend of ["1000", "100000", "0"]) {
+  await p.selectOption('select[aria-label^="What the materials"]', spend);
+  const names = await p.locator("#list .row b").allInnerTexts();
+  console.log(`Spend ${spend}: ${names.length} shown, first ${names.slice(0, 8).join(", ")}`);
+}
 p = await open("#eu-pvp-horde/craft", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the phone page is too wide");
 await settle(p, "phone.png");

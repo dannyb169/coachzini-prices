@@ -5,8 +5,9 @@ const REGION = { eu: "Europe", us: "Americas" };
 const RULES = { pvp: "PvP", normal: "Normal", rp: "RP", rppvp: "RP-PvP", hardcore: "Hardcore" };
 const SIDE = { H: "Horde", A: "Alliance", B: "Blackwater" };
 const TOO_OLD = 28 * 86400;
+const SPEND = [[1000, "10 silver"], [10000, "1 gold"], [100000, "10 gold"], [1000000, "100 gold"], [0, "any amount"]]; // in copper, 0 = no limit
 
-const me = { region: "eu", rules: "pvp", side: "H", tab: "craft", item: null, order: "best", prof: "", rare: false, top: "sold", text: "", make: 1, span: "h", more: false };
+const me = { region: "eu", rules: "pvp", side: "H", tab: "craft", item: null, order: "best", prof: "", spend: 10000, rare: false, top: "sold", text: "", make: 1, span: "h", more: false };
 let index, items, recipes, house, book, shards = {}, turn = 0;
 
 // ---------- small helpers ----------
@@ -55,17 +56,18 @@ async function read(name) {
 
 // ---------- remembering ----------
 function remember() {
-  try { localStorage.setItem("where", JSON.stringify([me.region, me.rules, me.side, me.prof])); } catch { /* private window */ }
+  try { localStorage.setItem("where", JSON.stringify([me.region, me.rules, me.side, me.prof, me.spend])); } catch { /* private window */ }
   const hash = `#${me.region}-${me.rules}-${SIDE[me.side].toLowerCase()}/${me.tab}` + (me.item ? "/" + me.item : "");
   if (location.hash !== hash) history.pushState(null, "", hash);
 }
 function recall() {
   try {
-    const [region, rules, side, prof] = JSON.parse(localStorage.getItem("where")) || [];
+    const [region, rules, side, prof, spend] = JSON.parse(localStorage.getItem("where")) || [];
     if (REGION[region]) me.region = region;
     if (RULES[rules]) me.rules = rules;
     if (SIDE[side]) me.side = side;
     if (typeof prof === "string") me.prof = prof;
+    if (SPEND.some(([v]) => v === spend)) me.spend = spend;
   } catch { /* nothing saved */ }
   fromHash();
 }
@@ -114,20 +116,22 @@ const soldText = (r) => (r.sold == null ? "Sales not known yet" : r.sold < 1 ? "
 function drawCraft() {
   const all = house.worth, profs = [...new Set(recipes.map((r) => r.p))].sort();
   if (me.prof && !profs.includes(me.prof)) me.prof = "";
-  const mine = all.filter((x) => !me.prof || x.recipe.p === me.prof), rare = mine.filter((x) => x.rare);
+  const mine = all.filter((x) => (!me.prof || x.recipe.p === me.prof) && (!me.spend || x.cost <= me.spend)), rare = mine.filter((x) => x.rare);
   const shown = mine.filter((x) => me.rare || !x.rare).sort(ORDER[me.order]);
   const part = me.more ? shown : shown.slice(0, 40);
   const select = h("select", { class: "chip", "aria-label": "Profession", onchange: (e) => { me.prof = e.target.value; me.more = false; draw(); remember(); } },
     h("option", { value: "" }, "All professions"), profs.map((p) => h("option", { value: p, selected: p === me.prof }, p)));
+  const spend = h("select", { class: "chip", "aria-label": "What the materials may cost", onchange: (e) => { me.spend = +e.target.value; me.more = false; draw(); remember(); } },
+    SPEND.map(([v, label]) => h("option", { value: v, selected: v === me.spend }, v ? "I can spend " + label : "I can spend any amount")));
   const order = (id, label) => chip(label, me.order === id, () => { me.order = id; draw(); });
   $("list").replaceChildren(
     h("div", { class: "tools" }, h("p", { class: "hint" }, "Things that sell for more than their materials cost. The green number is what you'd keep for one."),
-      select, order("best", "Best picks"), order("profit", "Most profit"), order("cheap", "Cheapest to try"),
+      select, spend, order("best", "Best picks"), order("profit", "Most profit"), order("cheap", "Cheapest to try"),
       rare.length > 0 && chip(`Show ${rare.length} risky`, me.rare, () => { me.rare = !me.rare; draw(); })),
     part.length ? h("div", { class: "rows" }, part.map((x) => row(thing(house, x.id), `${x.recipe.p}. ${soldText(x.row)}`,
       h("span", { class: "up" }, "+", coin(x.keep)), ["costs ", coin(x.cost)])),
     shown.length > part.length && h("button", { type: "button", class: "more", onclick: () => { me.more = true; draw(); } }, `Show all ${shown.length}`))
-      : empty("Nothing worth making right now", me.prof ? "Try another profession, or look again in an hour." : "Look again in an hour, prices move all day."));
+      : empty("Nothing worth making right now", me.spend ? "Try another profession or a bigger amount to spend." : me.prof ? "Try another profession, or look again in an hour." : "Look again in an hour, prices move all day."));
 }
 
 function drawFind() {
@@ -221,6 +225,7 @@ function craftCard(x) {
     h("h2", null, "Shopping list", h("span", { class: "count" }, "Make", times.map((k) => chip(String(k), n === k, () => { me.make = k; drawSide(); })))),
     h("div", null, x.mats.flatMap((m) => line(m, n / x.recipe.n))),
     n > 1 && x.row.sold != null && n > x.row.sold * 2 && h("p", { class: "say warn" }, `Only about ${amount(x.row.sold)} sell in a day, so ${n} may take a while.`),
+    x.slow && h("p", { class: "say warn" }, "In the older game you had to wait a day or more before you could make another one, so don't plan on many at once."),
     x.recipe.n > 1 && h("p", { class: "say" }, `One craft gives you ${x.recipe.n}.`),
     h("p", { class: "say" }, `You need the recipe and enough ${x.recipe.p} skill. ${FROM[x.recipe.w] || "Look in your profession window to see if you know it."}`)];
 }
@@ -254,10 +259,10 @@ async function drawHistory(box, id) {
   const span = days.length < 2 ? "h" : me.span, pts = span === "h" ? hours : days;
   if (pts.length < 2) { box.replaceChildren(h("h2", null, "Price over time"), h("p", { class: "say" }, "The line starts once there are two updates to compare.")); return; }
   const set = (k) => { me.span = k; drawHistory(box, id); };
-  box.replaceChildren(h("h2", null, "Price over time", days.length >= 2 && h("span", { class: "count" }, chip("3 days", span === "h", () => set("h")), chip("4 weeks", span === "d", () => set("d")))),
+  box.replaceChildren(...real([h("h2", null, "Price over time", days.length >= 2 && h("span", { class: "count" }, chip("3 days", span === "h", () => set("h")), chip("4 weeks", span === "d", () => set("d")))),
     chart(pts, span), days.length >= 2 && h("details", { class: "table" }, h("summary", null, "Day by day"),
       h("table", null, h("tr", null, h("th", null, "Day"), h("th", null, "Usual price"), h("th", null, "For sale")),
-        days.slice().reverse().map((d) => h("tr", null, h("td", null, day(d[0])), h("td", null, coin(d[1])), h("td", null, d[2].toLocaleString("en")))))));
+        days.slice().reverse().map((d) => h("tr", null, h("td", null, day(d[0])), h("td", null, coin(d[1])), h("td", null, d[2].toLocaleString("en"))))))]));
 }
 const day = (t) => new Date(t * 1000).toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" });
 const clock = (t) => new Date(t * 1000).toLocaleString("en", { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });

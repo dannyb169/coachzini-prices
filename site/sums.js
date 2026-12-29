@@ -42,6 +42,12 @@ export const thing = (house, id) => {
   return { id: +id, name: t[0], quality: t[1], picture: t[2], shopPays: t[3], shopPrice: t[4], olderName: !!t[5] };
 };
 
+// In the older game these had a waiting time of a day or more between two crafts. Blizzard's list doesn't say,
+// so they are never counted as "make it yourself" inside something else.
+const SLOW = new Set(["Tailoring 14342", "Leatherworking 15409",
+  ...[3577, 6037, 7068, 7076, 7078, 7080, 7082, 12360, 12803, 12808].map((id) => "Alchemy " + id)]);
+export const isSlow = (recipe) => SLOW.has(`${recipe.p} ${recipe.o}`);
+
 /** The cheapest way to get one of something: buy it, get it in a shop, or make it. */
 export function costOf(house, book, id, seen = []) {
   const ways = [];
@@ -50,6 +56,7 @@ export function costOf(house, book, id, seen = []) {
   if (row && row.usual) ways.push({ how: "auction", each: row.usual });
   if (!seen.includes(id) && seen.length < 4) {
     for (const r of book.get(id) || []) {
+      if (isSlow(r)) continue;
       const mats = costAll(house, book, r, [...seen, id]);
       if (mats) ways.push({ how: "make", each: mats.total / r.n, recipe: r, mats: mats.list });
     }
@@ -108,7 +115,8 @@ export function worthMaking(house, recipes) {
     best.rare = row.sold == null ? row.count < 3 : row.sold < 1;
     best.shopWins = t.shopPays >= sell - best.fee;
     if (best.shopWins) continue;
-    best.score = best.keep * Math.min(row.sold == null ? 1 : row.sold, 5);
+    best.slow = isSlow(best.recipe);
+    best.score = best.keep * Math.min(row.sold == null ? 1 : row.sold, best.slow ? 1 : 5);
     out.push(best);
   }
   return out;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ORDER, ago, change, costOf, money, openHouse, recipesByResult, search, toplist, verdict, worthMaking } from "../site/sums.js";
+import { ORDER, ago, change, costOf, isSlow, money, openHouse, recipesByResult, search, toplist, verdict, worthMaking } from "../site/sums.js";
 
 //            name, quality, picture, shop pays, shop price, older
 const items = { 1: ["Linen Cloth", 1, "", 13, 0, 0], 2: ["Bolt of Linen Cloth", 1, "", 40, 0, 0], 3: ["Coarse Thread", 1, "", 2, 10, 0],
@@ -28,6 +28,13 @@ test("the cheapest way to get a thing", () => {
 test("things that make each other don't loop", () => {
   const loop = recipesByResult([{ p: "A", o: 1, n: 1, m: [[2, 1]] }, { p: "A", o: 2, n: 1, m: [[1, 1]] }], "H");
   assert.equal(costOf(H, loop, 2).each, 25);
+});
+test("things with a waiting time are bought, not made on the spot", () => {
+  const things = { ...items, 14342: ["Mooncloth", 1, "", 0, 0, 0] }, sale = [...rows, [14342, 900, 900, 9, 9, 2, 900, 900, 0]];
+  const made = [{ p: "Tailoring", o: 14342, n: 1, m: [[1, 2]] }], h = openHouse(sale, things, "H");
+  assert.equal(costOf(h, recipesByResult(made, "H"), 14342).how, "auction");
+  assert.equal(worthMaking(h, made)[0].slow, true);
+  assert.equal(isSlow({ p: "Mining", o: 3577 }), false);   // smelting has no waiting time
 });
 test("what's worth making, worked out by hand", () => {
   const w = worthMaking(H, recipes), bag = w.find((x) => x.id === 4);
