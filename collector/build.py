@@ -149,6 +149,7 @@ def run(feed, state, out, site, now=None, regions=REGIONS, say=print):
     if not books:
         raise FeedError("No auction house could be read, so nothing was written.")
 
+    say(f"Auction houses done: {feed.tally()}")
     recipes = known["recipes"]
     if recipes and now - recipes["t"] > facts.GONE:
         recipes = None
@@ -201,7 +202,7 @@ def run(feed, state, out, site, now=None, regions=REGIONS, say=print):
         for (region, number), b in books.items()}}
     write(f"{out}/data/index.json", index)
     say(f"Wrote {len(books)} auction houses, {len(things)} named items, {nameless} without a name, "
-        f"{len(merged)} recipes. {feed.calls} calls.")
+        f"{len(merged)} recipes. {feed.calls} calls: {feed.tally()}")
     return bool(changed), {"recipes": recipes, "builtin": builtin, "books": books, "trouble": trouble, "things": things}
 
 
@@ -256,18 +257,22 @@ def main():
     p.add_argument("--live", default="", help="the page's address, to notice when the saved history got lost")
     p.add_argument("--fresh", action="store_true", help="start the history again even so")
     a = p.parse_args()
+    sys.stdout.reconfigure(line_buffering=True)       # so a slow run shows where it is
     key, secret = os.environ.get("BLIZZARD_ID", "").strip(), os.environ.get("BLIZZARD_SECRET", "").strip()
     if not key or not secret:
         sys.exit("The Blizzard key is missing. Add BLIZZARD_ID and BLIZZARD_SECRET under Settings, "
                  "Secrets and variables, Actions.")
-    feed = Feed(key, secret)
+    feed, start = Feed(key, secret), time.monotonic()
+
+    def say(line):
+        print(f"[{int(time.monotonic() - start)} s] {line}" if line and not line.startswith(" ") else line)
     had = newest(a.state)
     if not had and a.live and not a.fresh and time.time() - newest_live(a.live) < 6 * 3600:
         print("::warning::The saved history didn't load, so this run changes nothing. If it stays away, "
               "a new history starts by itself after 6 hours.")
         return done(False)
     try:
-        changed, info = run(feed, a.state, a.out, a.site)
+        changed, info = run(feed, a.state, a.out, a.site, say=say)
         if a.report:
             report(feed, info)
     except BadKey as e:

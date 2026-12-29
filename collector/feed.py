@@ -10,6 +10,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
+from collections import Counter
 from email.utils import parsedate_to_datetime
 
 AGENT = "auction-price-page/1.0"
@@ -35,6 +36,7 @@ class Feed:
         self._next = 0.0
         self._sleep = sleep
         self.calls = 0
+        self.answers, self.seconds = Counter(), 0.0       # for the log only
 
     # -- sign-in ----------------------------------------------------------
     def _sign_in(self, stale=None):
@@ -75,6 +77,16 @@ class Feed:
         if at > now:
             self._sleep(at - now)
 
+    def _note(self, what, start):
+        with self._lock:
+            self.answers[str(what)] += 1
+            self.seconds += time.monotonic() - start
+
+    def tally(self):
+        """What came back so far, and how long an answer took on average."""
+        n = sum(self.answers.values())
+        return f"{n} answers {dict(self.answers)}, {self.seconds / max(1, n):.2f} s each"
+
     # -- reading ----------------------------------------------------------
     def get(self, region, path, namespace, since=None, locale="en_US"):
         """Returns (data, time of the snapshot in seconds or None).
@@ -88,16 +100,19 @@ class Feed:
             self._wait_turn()
             req = urllib.request.Request(url, headers={
                 "Authorization": "Bearer " + token, "Accept-Encoding": "gzip", "User-Agent": AGENT})
+            start = time.monotonic()
             try:
-                with urllib.request.urlopen(req, timeout=120) as r:
+                with urllib.request.urlopen(req, timeout=60) as r:
                     stamp = _stamp(r.headers.get("Last-Modified"))
                     if since and stamp and stamp <= since:
                         return False, stamp
                     raw = r.read()
                     if r.headers.get("Content-Encoding") == "gzip":
                         raw = gzip.decompress(raw)
+                    self._note("ok", start)
                 return json.loads(raw), stamp
             except urllib.error.HTTPError as e:
+                self._note(e.code, start)
                 if e.code == 404:
                     return None, None
                 if e.code == 401:
@@ -109,6 +124,7 @@ class Feed:
                 self._sleep(min(int(wait), 60) if wait and wait.isdigit() else 2 ** attempt)
             except (OSError, EOFError, ValueError, http.client.HTTPException, zlib.error) as e:  # cut off, timed out, or not JSON
                 problem = type(e).__name__
+                self._note(problem, start)
                 self._sleep(2 ** attempt)
         raise FeedError(f"{path}: {problem}, after 5 tries")
 

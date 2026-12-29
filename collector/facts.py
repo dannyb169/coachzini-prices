@@ -1,5 +1,6 @@
 """Names, pictures, shop prices and recipes, from Blizzard's own lists.
 Each one is read again before it is 26 days old and dropped at 29: Blizzard's limit is 30 days."""
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from feed import FeedError
@@ -48,8 +49,9 @@ def read_item(feed, region, item, now):
     return {"t": now, "n": None}
 
 
-def refresh_items(feed, region, items, wanted, now, limit=2500, workers=16, say=print):
-    """Reads what is missing or old, most wanted first. `items` is changed in place."""
+def refresh_items(feed, region, items, wanted, now, limit=2500, workers=24, seconds=480, say=print):
+    """Reads what is missing or old, most wanted first, for at most `seconds`; the next run goes on.
+    `items` is changed in place."""
     for k in [k for k, v in items.items() if now - v["t"] > GONE]:
         del items[k]
     todo = []
@@ -58,25 +60,30 @@ def refresh_items(feed, region, items, wanted, now, limit=2500, workers=16, say=
         if have is None or now - have["t"] > (FRESH if have.get("n") else RETRY):
             todo.append(i)
     left, todo = max(0, len(todo) - limit), todo[:limit]
+    end = time.monotonic() + seconds
 
     def one(i):
+        if time.monotonic() > end:
+            return i, None
         try:
             return i, read_item(feed, region, i, now)
         except FeedError as e:
             return i, str(e)
-    failed = 0
+    failed = late = 0
     with ThreadPoolExecutor(workers) as pool:
         for i, got in pool.map(one, todo):
-            if isinstance(got, str):
+            if got is None:
+                late += 1
+            elif isinstance(got, str):
                 failed += 1
             else:
                 items[str(i)] = got
     if todo:
-        say(f"Items: read {len(todo) - failed}, failed {failed}, still to read {left}")
-    return left + failed
+        say(f"Items: read {len(todo) - failed - late}, failed {failed}, still to read {left + late}")
+    return left + late + failed
 
 
-def read_recipes(feed, region, now, workers=16, say=print):
+def read_recipes(feed, region, now, workers=24, say=print):
     """Walks Blizzard's profession lists. -> {"t", "list": [...], "names": {item: name}} or None"""
     index, _ = feed.get(region, "/data/wow/profession/index", STATIC)
     todo = []
