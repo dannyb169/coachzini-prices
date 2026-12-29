@@ -1,9 +1,12 @@
-# Reads the prices and keeps their history. Nothing is published from here.
-# Blizzard's new prices come at about a quarter past. Two chances an hour, because GitHub often starts late.
+# About twice an hour. Blizzard has something new once an hour, at about a quarter past;
+# a run that finds nothing new stops there.
+# GitHub's own timer can be hours late, so each run also starts the next one: the last job waits
+# 30 minutes in the environment "pause" (a wait timer, no machine runs meanwhile) and then calls it.
+# The timer stays as the way back in if that chain ever breaks. Only one run goes at a time.
 name: Hourly prices
 on:
   schedule:
-    - cron: "9,39 * * * *"
+    - cron: "21,51 * * * *"
   workflow_dispatch:
     inputs:
       fresh:
@@ -17,6 +20,8 @@ jobs:
   prices:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache/restore@v6
@@ -30,9 +35,48 @@ jobs:
           BLIZZARD_ID: ${{ secrets.BLIZZARD_ID }}
           BLIZZARD_SECRET: ${{ secrets.BLIZZARD_SECRET }}
           FRESH: ${{ inputs.fresh && '--fresh' || '' }}
-        run: python3 collector/build.py --state state --out public $FRESH
+        run: >-
+          python3 collector/build.py --state state --out public $FRESH
+          --live "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
       - uses: actions/cache/save@v6
         if: steps.build.outputs.changed == 'yes'
         with:
           path: state
           key: prices-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.build.outputs.changed == 'yes'
+        with:
+          path: public
+  publish:
+    needs: prices
+    if: needs.prices.outputs.changed == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy
+  next:
+    needs: prices
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    environment: pause
+    steps:
+      - name: Start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          began=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          age=$(( $(date +%s) - $(date -d "$began" +%s) ))
+          if [ "$age" -lt 1500 ]; then
+            echo "::warning::The wait timer of the environment 'pause' is missing, so the next run waits for GitHub's own timer."
+            exit 0
+          fi
+          gh workflow run hourly.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
