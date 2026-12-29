@@ -229,6 +229,8 @@ def report(feed, info, say=print):
     say(f"Recipes that differ from our checked list: {len(diff)}")
     for d in diff:
         say(f"  {d}")
+    have = {(x["p"], x["o"]) for x in r["list"]} if r else set()
+    say(f"On our checked list but not on Blizzard's: {[(x['p'], x['o']) for x in info['builtin']['recipes'] if (x['p'], x['o']) not in have]}")
     gap = [i for i in info["builtin"]["shop"] if not (info["things"].get(i) or [0] * 6)[4]]
     say(f"Shop goods without a shop price: {gap}")
 

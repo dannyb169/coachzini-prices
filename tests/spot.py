@@ -29,3 +29,7 @@ for h in houses:
     named = sum(str(i) in items for i in rows[h])
     assert named, h
     print(f"{h}: {len(rows[h])} items, {named} with a name")
+# Two that are easy to mix up
+for r in load("recipes"):
+    if r["o"] in (7920, 7921):
+        print(items[str(r["o"])][0], r["o"], "=", ", ".join(f"{n} {items[str(i)][0]}" for i, n in r["m"]), "|", r.get("w", "no word on where to learn it"))
