@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoachZini Prices</title>
+<meta name="description" content="Fresh auction house prices every hour, and what is worth crafting, in plain words.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' https://render.worldofwarcraft.com; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="#" id="home"><img src="logo.png" alt="" width="42" height="46"><span><b>CoachZini</b> Prices</span></a>
+    <p class="fresh" id="fresh" role="status"></p>
+  </header>
+
+  <section class="where" id="where" aria-label="Where you play"></section>
+
+  <nav class="tabs" id="tabs" aria-label="What to look at"></nav>
+
+  <main class="split" id="main">
+    <section class="card list" id="list" aria-label="List"></section>
+    <section class="card side" id="side" aria-label="Details" tabindex="-1"></section>
+  </main>
+
+  <details class="card help" id="help">
+    <summary>New to the auction house? Read this first</summary>
+    <dl>
+      <div><dt>What it is</dt><dd>The market inside the game. Players put things up for sale, and you find it in every big city.</dd></div>
+      <div><dt>The money</dt><dd>100 copper is 1 silver, and 100 silver is 1 gold. Here that's c, s and g.</dd></div>
+      <div><dt>The fee</dt><dd>When something sells, your side's auction house keeps 5%. Blackwater is the one both sides share, and it keeps 15%.</dd></div>
+      <div><dt>The deposit</dt><dd>You pay a little to put something up. You get it back only if it sells, and it isn't counted here.</dd></div>
+      <div><dt>Usual price</dt><dd>What the cheaper sellers ask right now, for one piece. One silly price doesn't change it.</dd></div>
+      <div><dt>Sold a day</dt><dd>A guess. We count what disappears before its time is up, and some of that was only taken back by the seller.</dd></div>
+    </dl>
+    <p>Profits are estimates too. Prices can drop while you craft, so start with a few and see if they sell. Most of all, have fun with it.</p>
+  </details>
+
+  <footer>
+    <p>All prices come from Blizzard Entertainment's game data service. This is a free fan page for World of Warcraft: Forever players. It isn't made, approved or supported by Blizzard. World of Warcraft and Blizzard Entertainment are trademarks of Blizzard Entertainment, Inc.</p>
+    <details id="privacy">
+      <summary>Privacy</summary>
+      <p>This page has no accounts, ads, cookies or visitor counting, and it doesn't ask for anything about you. It remembers where you play in your own browser only. It shows prices, and no player or character names.</p>
+      <p>GitHub hosts the page, and item pictures load from Blizzard's own server, so both can see your internet address, as any website can. The price data is provided "as is", without any promise that it's right, and is deleted after 28 days.</p>
+    </details>
+  </footer>
+</div>
+<noscript><p class="page">This page needs JavaScript to show prices.</p></noscript>
+</body>
+</html>

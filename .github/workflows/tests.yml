@@ -1,0 +1,14 @@
+name: Tests
+on:
+  push:
+    paths: ["collector/**", "site/**", "tests/**"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest discover -s tests -v
+      - run: node --test tests/sums.test.mjs
