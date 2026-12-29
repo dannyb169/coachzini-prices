@@ -27,8 +27,24 @@ jobs:
         with:
           path: state
           key: prices-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Compare a few prices by eye
+        run: python3 tests/spot.py public
+      - name: Look at the page in a real browser
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1
+          node tests/look.mjs public pictures
       - uses: actions/upload-artifact@v7
         with:
-          name: page
-          path: public
+          path: pictures/craft.png
+          archive: false
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          path: pictures/price.png
+          archive: false
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          path: pictures/phone.png
+          archive: false
           retention-days: 1
