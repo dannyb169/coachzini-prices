@@ -96,7 +96,7 @@ def read_house(feed, region, number, book, now, say):
     return True
 
 
-def write_house(out, region, number, book):
+def write_house(out, region, number, book, others):
     at, rows = book["at"], []
     shards = [{} for _ in range(SHARDS)]
     kinds = set(book["kinds"])
@@ -105,7 +105,8 @@ def write_house(out, region, number, book):
             "h": row["h"], "d": [[d[0], round(d[1] / d[2]) if d[2] else None, d[3], d[4]] for d in row["d"]]}
         low, usual, qty, count = book["now"].get(item, (None, None, 0, 0))
         rows.append([int(item), low, usual, qty, count, prices.sold_a_day(row, book["watched"], at),
-                     prices.day_ago(row, at), prices.week_price(row, at), int(int(item) in kinds)])
+                     prices.day_ago(row, at), prices.week_price(row, at), int(int(item) in kinds),
+                     others.get(item)])
     write(f"{out}/data/h/{region}-{number}.json", {"at": at, "items": rows})
     for n, shard in enumerate(shards):
         write(f"{out}/data/p/{region}-{number}/{n}.json", shard)
@@ -195,8 +196,9 @@ def run(feed, state, out, site, now=None, regions=REGIONS, say=print):
                      k.get("b", 0) if i in shop else 0, int(old and str(i) not in today)]
     write(f"{out}/data/items.json", things)
     write(f"{out}/data/recipes.json", [r for r in merged if r["o"] in things and all(m[0] in things for m in r["m"])])
+    others = prices.elsewhere({house: book["now"] for house, book in books.items()})
     for (region, number), book in books.items():
-        write_house(out, region, number, book)
+        write_house(out, region, number, book, others[region, number])
     index = {"made": now, "pictures": facts.PICTURES, "nameless": nameless, "houses": {
         f"{region}-{number}": {"region": region, "rules": HOUSES[number][0], "side": HOUSES[number][1], "at": b["at"]}
         for (region, number), b in books.items()}}

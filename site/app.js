@@ -201,7 +201,7 @@ function priceCard(t, r) {
   return [h("p", { class: "lead" }, coin(r.usual, false)), h("p", null, "usual price for one"),
     h("p", { class: "say " + words[0] }, words[1]),
     h("dl", { class: "facts" },
-      fact("Cheapest now", coin(r.low)), fact("For sale", r.qty.toLocaleString("en")), fact("Sold a day, a guess", r.sold == null ? "Not yet" : amount(r.sold)),
+      fact("Cheapest now", coin(r.low)), fact("For sale", r.qty.toLocaleString("en")), r.others && fact("In other auction houses", coin(r.others)), fact("Sold a day, a guess", r.sold == null ? "Not yet" : amount(r.sold)),
       t.shopPays > 0 && fact("A shop pays", coin(t.shopPays)), t.shopPrice > 0 && fact("Shop price", coin(t.shopPrice))),
     r.versions && h("p", { class: "say" }, "This one comes in several versions with different stats, so the price of yours can differ a lot.")];
 }
@@ -220,7 +220,7 @@ function craftCard(x) {
     ...(m.how === "make" ? m.mats.flatMap((y) => line(y, need / m.recipe.n, true)) : [])];
   };
   return [h("p", { class: "lead up" }, "+", coin(x.keep, false)), h("p", null, `what you'd keep for one. ${soldText(x.row)}.`),
-    x.rare && h("p", { class: "say warn" }, x.row.sold == null ? "Risky: only a few people sell it, so the price may not hold." : "Risky: it hardly ever sells, so you could wait a long time."),
+    x.rare && h("p", { class: "say warn" }, x.odd ? ["Risky: other auction houses ask about ", coin(x.row.others), ", so it may not sell for this much here."] : x.row.sold == null ? "Risky: only a few people sell it, so the price may not hold." : "Risky: it hardly ever sells, so you could wait a long time."),
     h("dl", { class: "sum" }, sum("Sells for about", coin(x.sell, false)), sum(`The auction house keeps ${per}%`, ["-", coin(x.fee, false)]), sum("Materials", ["-", coin(x.cost, false)]), sum("You keep", ["+", coin(x.keep, false)])),
     h("h2", null, "Shopping list", h("span", { class: "count" }, "Make", times.map((k) => chip(String(k), n === k, () => { me.make = k; drawSide(); })))),
     h("div", null, x.mats.flatMap((m) => line(m, n / x.recipe.n))),

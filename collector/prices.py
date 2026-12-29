@@ -59,6 +59,23 @@ def summarise(per_item):
             for i, rows in per_item.items()}
 
 
+def elsewhere(books):
+    """For each house, what a thing usually costs in the others: the middle of their usual prices.
+    Only for things that at least 3 other houses sell. books: {house: {item: [cheapest, usual, ...]}}"""
+    every = {}
+    for house, summary in books.items():
+        for item, v in summary.items():
+            every.setdefault(item, []).append((v[1], house))
+    out = {house: {} for house in books}
+    for item, rows in every.items():
+        rows.sort()
+        for _, house in rows:
+            others = [p for p, h in rows if h != house]
+            if len(others) >= 3:
+                out[house][item] = others[(len(others) - 1) // 2]
+    return out
+
+
 def gone_since(before, now, seconds):
     """How many of each item went away between two snapshots although their time wasn't up.
     Sold, or taken back by the seller: Blizzard doesn't say which, so this is a guess.

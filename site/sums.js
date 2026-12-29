@@ -24,14 +24,14 @@ export function ago(seconds) {
   return Math.floor(h / 24) + " days ago";
 }
 
-/** One auction house, ready to ask. rows: [id, cheapest, usual, for sale, listings, sold a day, day ago, week, versions] */
+/** One auction house, ready to ask. rows: [id, cheapest, usual, for sale, listings, sold a day, day ago, week, versions, usual elsewhere] */
 export function openHouse(rows, items, side) {
   const map = new Map();
   for (const r of rows) {
     const t = items[r[0]];
     if (!t) continue;
     map.set(r[0], {
-      id: r[0], low: r[1], usual: r[2], qty: r[3], count: r[4], sold: r[5], day: r[6], week: r[7], versions: !!r[8],
+      id: r[0], low: r[1], usual: r[2], qty: r[3], count: r[4], sold: r[5], day: r[6], week: r[7], versions: !!r[8], others: r[9] || null,
     });
   }
   return { map, items, side, cut: CUT[side] };
@@ -96,7 +96,7 @@ export function sellPrice(row) {
   return row.week ? Math.min(row.usual, row.week) : row.usual;
 }
 
-/** Everything that brings in more than it costs. rare = hardly ever sells, or too few sellers to trust the price. */
+/** Everything that brings in more than it costs. rare = hardly ever sells, or a price that can't be trusted. */
 export function worthMaking(house, recipes) {
   const book = recipesByResult(recipes, house.side), out = [];
   for (const [id, list] of book) {
@@ -112,7 +112,9 @@ export function worthMaking(house, recipes) {
     if (!best || best.keep < 1 || best.keep < best.cost * 0.05) continue;
     const t = thing(house, id);
     best.name = t.name;
-    best.rare = row.sold == null ? row.count < 3 : row.sold < 1;
+    // asking much more than every other house does is no sign that anybody pays it
+    best.odd = !!row.others && sell > row.others * 2.5;
+    best.rare = best.odd || (row.sold == null ? row.count < 3 : row.sold < 1);
     best.shopWins = t.shopPays >= sell - best.fee;
     if (best.shopWins) continue;
     best.slow = isSlow(best.recipe);

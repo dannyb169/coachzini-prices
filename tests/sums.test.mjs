@@ -49,6 +49,10 @@ test("what's worth making, worked out by hand", () => {
   assert.equal(neutral.fee, 150);
   assert.equal(w.sort(ORDER.profit)[0].id, 7);
 });
+test("a price far above every other house is risky", () => {
+  const dear = (others) => worthMaking(openHouse(rows.map((r) => (r[0] === 4 ? [...r, others] : r)), items, "H"), recipes).find((x) => x.id === 4);
+  assert.equal(dear(300).rare, true); assert.equal(dear(500).rare, false); assert.equal(dear(null).rare, false);
+});
 test("recipes for the other side are left out", () => {
   const r = [{ p: "A", o: 1, n: 1, m: [[3, 1]], f: "A" }];
   assert.equal(recipesByResult(r, "H").size, 0); assert.equal(recipesByResult(r, "A").size, 1); assert.equal(recipesByResult(r, "B").size, 1);

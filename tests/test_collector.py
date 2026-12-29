@@ -19,6 +19,13 @@ H = 3600
 
 
 class Rules(unittest.TestCase):
+    def test_the_usual_price_in_other_houses(self):
+        books = {h: {"1": [1, p, 1, 1]} for h, p in (("a", 100), ("b", 110), ("c", 5000), ("d", 120))}
+        books["a"]["2"] = [1, 7, 1, 1]
+        got = prices.elsewhere(books)
+        self.assertEqual({h: v.get("1") for h, v in got.items()}, {"a": 120, "b": 120, "c": 110, "d": 110})
+        self.assertNotIn("2", got["a"])      # nobody else sells it
+
     def test_usual_price_ignores_silly_prices(self):
         self.assertEqual(prices.usual_price([[100, 50], [1, 1]]), 100)
         self.assertEqual(prices.usual_price([[100, 20], [110, 20], [999999, 5]]), 100)
@@ -116,7 +123,7 @@ class Runs(unittest.TestCase):
         items, house = self.read("items.json"), self.read("h/eu-113.json")
         self.assertEqual(house["at"], self.w.at)
         rows = self.w.stock["eu", 113]["rows"]
-        for i, low, usual, qty, count, sold, _, _, _ in house["items"]:
+        for i, low, usual, qty, count, sold, _, _, _, _ in house["items"]:
             mine = [r for r in rows if r[1] == i]
             self.assertEqual((low, qty, count), (min(r[3] for r in mine), sum(r[2] for r in mine), len(mine)))
             self.assertLessEqual(low, usual)
