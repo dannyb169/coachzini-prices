@@ -141,7 +141,7 @@ function drawFind() {
     const typed = me.text.trim();
     const list = typed ? search(house, typed) : toplist(house, me.top);
     chips.hidden = !!typed;
-    chips.replaceChildren(...[["sold", "Sells the most"], ["up", "Price went up"], ["down", "Price went down"]].map(([id, label]) =>
+    chips.replaceChildren(...[["sold", [...house.map.values()].some((r) => r.sold) ? "Sells the most" : "Most for sale"], ["up", "Price went up"], ["down", "Price went down"]].map(([id, label]) =>
       chip(label, me.top === id, () => { me.top = id; fill(); })));
     rows.scrollTop = 0;
     if (!list.length) {
