@@ -1,9 +1,9 @@
 # Reads the prices and keeps their history. Nothing is published from here.
-# Blizzard's new prices come at about a quarter past.
+# Blizzard's new prices come at about a quarter past. Two chances an hour, because GitHub often starts late.
 name: Hourly prices
 on:
   schedule:
-    - cron: "41 * * * *"
+    - cron: "9,39 * * * *"
   workflow_dispatch:
     inputs:
       fresh:
