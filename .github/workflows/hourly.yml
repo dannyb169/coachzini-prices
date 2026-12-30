@@ -18,7 +18,7 @@ permissions:
 concurrency: prices
 jobs:
   prices:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs:
       changed: ${{ steps.build.outputs.changed }}
@@ -50,7 +50,7 @@ jobs:
   publish:
     needs: prices
     if: needs.prices.outputs.changed == 'yes'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       pages: write
@@ -63,7 +63,7 @@ jobs:
         id: deploy
   next:
     needs: prices
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: write
